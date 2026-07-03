@@ -25,6 +25,7 @@ from ai_defect_studio.ui.widgets.image_list_panel import ImageListPanel
 from ai_defect_studio.ui.widgets.annotation_manager_panel import AnnotationManagerPanel
 from ai_defect_studio.ui.widgets.tag_manager_panel import TagManagerPanel
 from ai_defect_studio.ui.widgets.model_assistant_panel import ModelAssistantPanel
+from ai_defect_studio.ui.widgets.evaluation_panel import EvaluationPanel
 
 
 class MainWindow(QMainWindow):
@@ -127,6 +128,7 @@ class MainWindow(QMainWindow):
             layout.addWidget(tag_panel)
             layout.addWidget(annotation_panel, 1)
             layout.addWidget(ModelAssistantPanel(page.project, container), 2)
+            layout.addWidget(EvaluationPanel(page.project, container), 2)
 
         dock.setWidget(container)
         self.addDockWidget(Qt.RightDockWidgetArea, dock)

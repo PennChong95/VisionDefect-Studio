@@ -16,6 +16,7 @@ from ai_defect_studio.ui.widgets.image_list_panel import ImageListPanel
 from ai_defect_studio.ui.widgets.annotation_manager_panel import AnnotationManagerPanel
 from ai_defect_studio.ui.widgets.tag_manager_panel import TagManagerPanel
 from ai_defect_studio.ui.widgets.model_assistant_panel import ModelAssistantPanel
+from ai_defect_studio.ui.widgets.evaluation_panel import EvaluationPanel
 
 
 def application() -> QApplication:
@@ -178,5 +179,39 @@ def test_project_workspace_runs_training_and_inference_from_model_assistant(tmp_
     assert (project.root / "models/best.pt").is_file()
     assert len(infer_results) == 1
     assert (project.root / "runs/infer_001/results/infer.json").is_file()
+    window.close()
+    app.processEvents()
+
+
+def test_project_workspace_runs_evaluation_from_right_panel(tmp_path: Path) -> None:
+    app = application()
+    source = tmp_path / "source"
+    write_image(source / "eval.png", size=(100, 80))
+    context = AppContext()
+    context.open_workspace(tmp_path / "AIProjects")
+    project = context.create_project("EvalWorkspaceProject", TaskType.DETECT)
+    window = MainWindow(context)
+
+    window.open_project(project.root)
+    image_panel = window.findChild(ImageListPanel, "ImageListPanel")
+    tag_panel = window.findChild(TagManagerPanel, "TagManagerPanel")
+    annotation_panel = window.findChild(AnnotationManagerPanel, "AnnotationManagerPanel")
+    assistant = window.findChild(ModelAssistantPanel, "ModelAssistantPanel")
+    evaluation_panel = window.findChild(EvaluationPanel, "EvaluationPanel")
+    assert evaluation_panel is not None
+
+    image_panel.import_folder(source)
+    image_panel.list_widget.setCurrentRow(0)
+    tag_panel.name_input.setText("NG")
+    tag_panel.display_name_input.setText("NG")
+    tag_panel.add_tag()
+    annotation_panel.refresh()
+    annotation_panel.tag_select.setCurrentIndex(0)
+    annotation_panel.add_bbox_from_fields(25, 20, 50, 40)
+    assistant.run_batch_inference()
+    report = evaluation_panel.run_evaluation()
+
+    assert report.metrics.precision == 1.0
+    assert (project.root / "runs/eval_001/evaluation_report.json").is_file()
     window.close()
     app.processEvents()

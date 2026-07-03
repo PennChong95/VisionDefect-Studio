@@ -32,6 +32,11 @@ The current foundation implements the first backend slice for the product workfl
 - local training adapter with logs, metrics, `best.pt`, and `last.pt`
 - inference config persistence under `configs/infer_config.json`
 - batch inference runner with structured JSON results under `runs/infer_*`
+- evaluation metrics for precision, recall, F1, and mAP50
+- confusion matrix export
+- PR and F1 curve CSV export
+- false positive, missed, low-confidence, and class-error sample reporting
+- evaluation panel in the right-side workflow area
 - minimal command-line entry point for service verification
 
 ## Quick Start
@@ -51,7 +56,7 @@ python -m pytest -q
 
 ## Phase 1 Scope
 
-This branch now completes the first three implementation stages from the development plan.
+This branch now completes the first six implementation stages from the development plan.
 
 Phase 1 foundation:
 
@@ -105,5 +110,14 @@ Phase 5 inference:
 - single-image and batch inference
 - structured result JSON output
 
-The next implementation slice should begin phase 6: model evaluation, error sample
-review, model export, and SDK package generation.
+Phase 6 evaluation:
+
+- evaluate the latest inference run against internal annotations
+- compute Precision, Recall, F1, and mAP50
+- write `evaluation_report.json`
+- write `confusion_matrix.csv`
+- write `pr_curve.csv` and `f1_curve.csv`
+- write `error_samples.json`
+- show metrics, confusion matrix, and error samples in the right-side panel
+
+The next implementation slice should begin model export and SDK package generation.
