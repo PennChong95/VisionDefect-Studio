@@ -1,15 +1,6 @@
 from __future__ import annotations
 
-from PyQt5.QtWidgets import (
-    QFormLayout,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QListWidget,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt5.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 from ai_defect_studio.app.annotation_manager import AnnotationManagerModel
 
@@ -20,6 +11,7 @@ class TagManagerPanel(QWidget):
         self.setObjectName("TagManagerPanel")
         self.model = model
         self.name_input = QLineEdit()
+        self.name_input.setPlaceholderText("请输入标签")
         self.display_name_input = QLineEdit()
         self.color_input = QLineEdit("#FF5C7A")
         self.shortcut_input = QLineEdit()
@@ -28,6 +20,7 @@ class TagManagerPanel(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(8)
         layout.addWidget(QLabel("标签管理"))
 
         form = QFormLayout()

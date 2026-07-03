@@ -9,6 +9,6 @@ def test_gui_modules_are_importable() -> None:
 def test_qss_theme_contains_core_dark_palette() -> None:
     from ai_defect_studio.ui.theme import DARK_QSS
 
-    assert "#2E2E36" in DARK_QSS
-    assert "#6C5CE7" in DARK_QSS
+    assert "#2f2f38" in DARK_QSS
+    assert "#6c5ce7" in DARK_QSS
     assert "QMainWindow" in DARK_QSS

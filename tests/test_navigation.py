@@ -1,20 +1,18 @@
 from ai_defect_studio.app.navigation import MAIN_MENUS, WORKFLOW_STEPS
 
 
-def test_main_menu_configuration_matches_phase_one_modules() -> None:
+def test_main_menu_configuration_matches_aidi_home_reference() -> None:
     labels = [menu.label for menu in MAIN_MENUS]
 
     assert labels == [
         "文件(F)",
-        "工程(P)",
-        "图像(I)",
-        "标注(A)",
-        "训练(T)",
-        "推理(R)",
-        "模型(M)",
-        "工具(U)",
+        "版本(V)",
+        "工具(M)",
+        "图像(P)",
+        "训练推理(T)",
+        "模型(D)",
         "设置(S)",
-        "视图(V)",
+        "视窗(I)",
         "帮助(H)",
     ]
 

@@ -1,16 +1,6 @@
 from __future__ import annotations
 
-from PyQt5.QtWidgets import (
-    QComboBox,
-    QFormLayout,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QListWidget,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt5.QtWidgets import QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 from ai_defect_studio.app.annotation_manager import AnnotationManagerModel
 from ai_defect_studio.domain.tag import Tag
@@ -29,6 +19,7 @@ class AnnotationManagerPanel(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(8)
         layout.addWidget(QLabel("标注管理"))
 
         form = QFormLayout()

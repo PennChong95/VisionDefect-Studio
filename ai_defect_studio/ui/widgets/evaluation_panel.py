@@ -1,14 +1,6 @@
 from __future__ import annotations
 
-from PyQt5.QtWidgets import (
-    QLabel,
-    QListWidget,
-    QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt5.QtWidgets import QLabel, QListWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from ai_defect_studio.domain.evaluation import EvaluationReport
 from ai_defect_studio.domain.project import Project

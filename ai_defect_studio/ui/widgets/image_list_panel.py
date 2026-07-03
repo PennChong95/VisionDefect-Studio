@@ -4,15 +4,7 @@ from pathlib import Path
 
 from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtGui import QIcon
-from PyQt5.QtWidgets import (
-    QFileDialog,
-    QLabel,
-    QListWidget,
-    QListWidgetItem,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt5.QtWidgets import QFileDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from ai_defect_studio.app.image_browser import ImageBrowserModel
 from ai_defect_studio.domain.image_item import ImageItem
@@ -27,7 +19,7 @@ class ImageListPanel(QWidget):
         self.setObjectName("ImageListPanel")
         self.model = model
         self.import_folder_button = QPushButton("导入文件夹")
-        self.summary_label = QLabel("图片数: 0")
+        self.summary_label = QLabel("图片数量：0")
         self.list_widget = QListWidget()
         self.list_widget.setObjectName("ImageList")
 
@@ -64,16 +56,16 @@ class ImageListPanel(QWidget):
             item.setToolTip(
                 "\n".join(
                     [
-                        f"文件: {image.file_name}",
-                        f"尺寸: {image.width}x{image.height}",
-                        f"来源: {image.source_path}",
-                        f"划分: {image.dataset_split}",
+                        f"文件：{image.file_name}",
+                        f"尺寸：{image.width}x{image.height}",
+                        f"来源：{image.source_path}",
+                        f"划分：{image.dataset_split}",
                     ]
                 )
             )
             item.setData(256, image.image_id)
             self.list_widget.addItem(item)
-        self.summary_label.setText(f"图片数: {len(images)}")
+        self.summary_label.setText(f"图片数量：{len(images)}")
 
     def _select_row(self, row: int) -> None:
         if row < 0:

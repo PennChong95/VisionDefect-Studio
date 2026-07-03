@@ -6,7 +6,6 @@ from PyQt5.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -46,7 +45,7 @@ class ModelAssistantPanel(QWidget):
         mode_bar = QHBoxLayout()
         self.train_button = QPushButton("训练")
         self.infer_button = QPushButton("推理")
-        self.export_button = QPushButton("\u5bfc\u51fa")
+        self.export_button = QPushButton("导出")
         self.train_button.clicked.connect(self.show_training_page)
         self.infer_button.clicked.connect(self.show_inference_page)
         self.export_button.clicked.connect(self.show_export_page)
@@ -60,7 +59,7 @@ class ModelAssistantPanel(QWidget):
         title.setAlignment(Qt.AlignCenter)
         root.addWidget(title)
 
-        reset_button = QPushButton("↺ 还原参数")
+        reset_button = QPushButton("↻ 还原参数")
         reset_button.setObjectName("ResetParameters")
         reset_button.clicked.connect(self.reset_parameters)
         root.addWidget(reset_button, alignment=Qt.AlignLeft)
@@ -69,7 +68,7 @@ class ModelAssistantPanel(QWidget):
         self.tabs.setObjectName("AssistantTabs")
         self.tabs.addTab(self._build_train_page(), "训练参数")
         self.tabs.addTab(self._build_infer_page(), "推理参数")
-        self.tabs.addTab(self._build_export_page(), "\u5bfc\u51fa / SDK")
+        self.tabs.addTab(self._build_export_page(), "导出 / SDK")
         root.addWidget(self.tabs, 1)
 
     def show_training_page(self) -> None:
@@ -113,11 +112,12 @@ class ModelAssistantPanel(QWidget):
         self.image_size_spin = self._spinbox("TrainImageSize", 32, 4096, self.train_config.image_size)
         train_form.addRow("训练轮数", self.epochs_spin)
         train_form.addRow("训练批次", self.batch_spin)
-        train_form.addRow("模型架构", self.model_arch_combo)
+        train_form.addRow("训练模式", self.model_arch_combo)
         train_form.addRow("最大边长", self.image_size_spin)
         layout.addLayout(train_form)
 
-        layout.addWidget(self._section_label("几何增广"))
+        layout.addWidget(self._section_label("数据变换"))
+        layout.addWidget(QLabel("几何增广"))
         self.vertical_flip = QCheckBox("垂直翻转")
         self.vertical_flip.setObjectName("AugVerticalFlip")
         self.horizontal_flip = QCheckBox("水平翻转")
@@ -227,13 +227,13 @@ class ModelAssistantPanel(QWidget):
         page = self._scroll_page()
         content = page.widget()
         layout = content.layout()
-        layout.addWidget(self._section_label("\u6a21\u578b\u5bfc\u51fa\u4e0e SDK"))
+        layout.addWidget(self._section_label("模型导出与 SDK"))
 
         self.export_status_label = QLabel(str(self.project.root / "exports"))
         self.export_status_label.setObjectName("ExportPackageStatus")
         layout.addWidget(self.export_status_label)
 
-        generate_button = QPushButton("\u751f\u6210\u6a21\u578b\u53d1\u5e03\u5305")
+        generate_button = QPushButton("生成模型发布包")
         generate_button.setObjectName("GenerateModelPackage")
         generate_button.clicked.connect(self.generate_model_package)
         layout.addWidget(generate_button)
