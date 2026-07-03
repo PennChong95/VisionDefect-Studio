@@ -26,6 +26,12 @@ The current foundation implements the first backend slice for the product workfl
 - annotation list panel
 - YOLO Detect and YOLO Segment label export
 - canvas overlay display for bbox and polygon annotations
+- screenshot-inspired model assistant with training and inference parameter tabs
+- training config persistence under `configs/train_config.json`
+- dataset yaml generation under `configs/dataset.yaml`
+- local training adapter with logs, metrics, `best.pt`, and `last.pt`
+- inference config persistence under `configs/infer_config.json`
+- batch inference runner with structured JSON results under `runs/infer_*`
 - minimal command-line entry point for service verification
 
 ## Quick Start
@@ -83,5 +89,21 @@ Phase 3 labels and annotation:
 - export YOLO Detect labels
 - export YOLO Segment labels
 
-The next implementation slice should begin phase 4: YOLO training configuration,
-dataset generation workflow, training process launch, and live training logs.
+Phase 4 training:
+
+- training parameter page matching the provided dark parameter-panel style
+- default training values from the reference screenshots
+- train config save/load
+- dataset yaml generation
+- local training adapter outputs logs, metrics, and model files
+
+Phase 5 inference:
+
+- inference parameter page matching the provided dark parameter-panel style
+- default inference values from the reference screenshots
+- infer config save/load
+- single-image and batch inference
+- structured result JSON output
+
+The next implementation slice should begin phase 6: model evaluation, error sample
+review, model export, and SDK package generation.

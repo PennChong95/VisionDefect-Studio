@@ -15,6 +15,7 @@ from ai_defect_studio.ui.widgets.image_canvas import ImageCanvas
 from ai_defect_studio.ui.widgets.image_list_panel import ImageListPanel
 from ai_defect_studio.ui.widgets.annotation_manager_panel import AnnotationManagerPanel
 from ai_defect_studio.ui.widgets.tag_manager_panel import TagManagerPanel
+from ai_defect_studio.ui.widgets.model_assistant_panel import ModelAssistantPanel
 
 
 def application() -> QApplication:
@@ -143,5 +144,39 @@ def test_project_workspace_adds_tag_and_annotation_from_right_panel(tmp_path: Pa
     assert canvas.overlay_count() == 1
     assert (project.root / "annotations/internal/annotate.json").is_file()
     assert imported[0].image_id == "annotate"
+    window.close()
+    app.processEvents()
+
+
+def test_project_workspace_runs_training_and_inference_from_model_assistant(tmp_path: Path) -> None:
+    app = application()
+    source = tmp_path / "source"
+    write_image(source / "infer.png", size=(100, 80))
+    context = AppContext()
+    context.open_workspace(tmp_path / "AIProjects")
+    project = context.create_project("TrainInferProject", TaskType.DETECT)
+    window = MainWindow(context)
+
+    window.open_project(project.root)
+    image_panel = window.findChild(ImageListPanel, "ImageListPanel")
+    tag_panel = window.findChild(TagManagerPanel, "TagManagerPanel")
+    assistant = window.findChild(ModelAssistantPanel, "ModelAssistantPanel")
+    assert image_panel is not None
+    assert tag_panel is not None
+    assert assistant is not None
+
+    image_panel.import_folder(source)
+    tag_panel.name_input.setText("NG")
+    tag_panel.display_name_input.setText("NG")
+    tag_panel.add_tag()
+
+    train_run = assistant.start_training()
+    assistant.show_inference_page()
+    infer_results = assistant.run_batch_inference()
+
+    assert train_run.status == "completed"
+    assert (project.root / "models/best.pt").is_file()
+    assert len(infer_results) == 1
+    assert (project.root / "runs/infer_001/results/infer.json").is_file()
     window.close()
     app.processEvents()

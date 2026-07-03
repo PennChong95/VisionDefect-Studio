@@ -75,4 +75,47 @@ QStatusBar {
     background-color: #25252C;
     color: #B8B8C8;
 }
+
+QLabel#AssistantTitle {
+    background-color: #777684;
+    border-radius: 4px;
+    padding: 8px;
+    font-weight: 600;
+}
+
+QLabel#AssistantSection {
+    color: #FFFFFF;
+    font-weight: 600;
+    margin-top: 6px;
+}
+
+QTabWidget::pane {
+    border: 0;
+    background-color: #303039;
+}
+
+QTabBar::tab {
+    background-color: #202027;
+    color: #B8B8C8;
+    padding: 8px 24px;
+    border-radius: 4px;
+}
+
+QTabBar::tab:selected {
+    background-color: #777684;
+    color: #FFFFFF;
+}
+
+QSpinBox,
+QDoubleSpinBox,
+QTableWidget {
+    background-color: #202027;
+    border: 1px solid #3A3A44;
+    border-radius: 4px;
+    padding: 4px;
+}
+
+QCheckBox {
+    spacing: 8px;
+}
 """
