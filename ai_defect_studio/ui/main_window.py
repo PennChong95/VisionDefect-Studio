@@ -9,7 +9,6 @@ from PyQt5.QtWidgets import (
     QLabel,
     QListWidget,
     QMainWindow,
-    QSplitter,
     QToolBar,
     QVBoxLayout,
     QWidget,
@@ -23,6 +22,8 @@ from ai_defect_studio.ui.pages.project_workspace_page import ProjectWorkspacePag
 from ai_defect_studio.ui.pages.welcome_page import WelcomePage
 from ai_defect_studio.ui.theme import DARK_QSS
 from ai_defect_studio.ui.widgets.image_list_panel import ImageListPanel
+from ai_defect_studio.ui.widgets.annotation_manager_panel import AnnotationManagerPanel
+from ai_defect_studio.ui.widgets.tag_manager_panel import TagManagerPanel
 
 
 class MainWindow(QMainWindow):
@@ -115,6 +116,15 @@ class MainWindow(QMainWindow):
             image_panel.imageSelected.connect(page.display_image)
             image_panel.refresh()
             layout.addWidget(image_panel, 1)
+
+            tag_panel = TagManagerPanel(page.annotation_model, container)
+            annotation_panel = AnnotationManagerPanel(page.annotation_model, container)
+
+            image_panel.imageSelected.connect(lambda _image: annotation_panel.refresh())
+            tag_panel.tag_list.model().rowsInserted.connect(lambda *_args: annotation_panel.refresh())
+            annotation_panel.annotation_list.model().rowsInserted.connect(lambda *_args: page.refresh_annotation_overlays())
+            layout.addWidget(tag_panel)
+            layout.addWidget(annotation_panel, 1)
 
         dock.setWidget(container)
         self.addDockWidget(Qt.RightDockWidgetArea, dock)

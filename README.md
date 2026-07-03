@@ -20,6 +20,12 @@ The current foundation implements the first backend slice for the product workfl
 - thumbnail generation under `images/thumbnails`
 - right-side image list with thumbnail icons and image tooltips
 - central image canvas with display, drag browsing, zoom wheel handling, and coordinate info
+- tag management with persistent `configs/classes.json`
+- classification, rectangle bbox, and polygon annotation
+- internal annotation JSON under `annotations/internal`
+- annotation list panel
+- YOLO Detect and YOLO Segment label export
+- canvas overlay display for bbox and polygon annotations
 - minimal command-line entry point for service verification
 
 ## Quick Start
@@ -39,7 +45,7 @@ python -m pytest -q
 
 ## Phase 1 Scope
 
-This branch now completes the first two implementation stages from the development plan.
+This branch now completes the first three implementation stages from the development plan.
 
 Phase 1 foundation:
 
@@ -65,5 +71,17 @@ Phase 2 image input and browsing:
 - display selected images in the central canvas
 - show image size and cursor coordinates
 
-The next implementation slice should begin phase 3: label management and basic
-classification / rectangle / polygon annotation.
+Phase 3 labels and annotation:
+
+- add, rename, delete, and persist tags
+- create classification annotations
+- create rectangle bbox annotations
+- create polygon annotations
+- persist internal JSON annotations
+- display annotation lists in the right-side panel
+- render bbox and polygon overlays on the image canvas
+- export YOLO Detect labels
+- export YOLO Segment labels
+
+The next implementation slice should begin phase 4: YOLO training configuration,
+dataset generation workflow, training process launch, and live training logs.
