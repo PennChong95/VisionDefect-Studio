@@ -5,7 +5,9 @@ import sys
 from pathlib import Path
 
 from ai_defect_studio import __version__
+from ai_defect_studio.domain.model_export import ExportConfig
 from ai_defect_studio.domain.project import TaskType
+from ai_defect_studio.services.model_export_service import ModelExportService
 from ai_defect_studio.services.project_service import ProjectService
 from ai_defect_studio.services.workspace_service import WorkspaceService
 
@@ -42,6 +44,15 @@ def build_parser() -> argparse.ArgumentParser:
         default=TaskType.DETECT.value,
     )
     project_parser.add_argument("--description", default="")
+
+    export_parser = subparsers.add_parser("export-model-package")
+    export_parser.add_argument("project")
+    export_parser.add_argument("--model", required=True)
+    export_parser.add_argument("--name", default="")
+    export_parser.add_argument("--input-size", type=int, default=640)
+    export_parser.add_argument("--conf", type=float, default=0.25)
+    export_parser.add_argument("--iou", type=float, default=0.45)
+    export_parser.add_argument("--max-detections", type=int, default=300)
     return parser
 
 
@@ -67,6 +78,22 @@ def main(argv: list[str] | None = None) -> int:
             description=args.description,
         )
         print(f"Project created: {project.root}")
+        return 0
+
+    if args.command == "export-model-package":
+        project = ProjectService().load_project(Path(args.project))
+        package = ModelExportService().create_release_package(
+            project,
+            ExportConfig(
+                model_path=Path(args.model),
+                package_name=args.name,
+                input_size=args.input_size,
+                conf_threshold=args.conf,
+                iou_threshold=args.iou,
+                max_detections=args.max_detections,
+            ),
+        )
+        print(f"Model package created: {package.root}")
         return 0
 
     return run_gui()

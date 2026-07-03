@@ -2,7 +2,7 @@
 name = "ai-defect-studio"
 version = "0.1.0"
 description = "AI image defect training and inference studio."
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dependencies = [
   "Pillow>=10.0",
   "PyQt5>=5.15",
@@ -11,6 +11,13 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",
+]
+yolo = [
+  "ultralytics>=8.0",
+  "opencv-python>=4.6",
+  "onnx>=1.14",
+  "onnxruntime>=1.16",
+  "onnxslim>=0.1.82",
 ]
 
 [project.scripts]

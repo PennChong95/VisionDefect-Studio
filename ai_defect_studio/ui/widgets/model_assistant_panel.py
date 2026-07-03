@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from ai_defect_studio.app.model_export_manager import ModelExportManager
 from ai_defect_studio.domain.inference import InferenceConfig
 from ai_defect_studio.domain.project import Project
 from ai_defect_studio.domain.training import TrainConfig
@@ -34,6 +35,7 @@ class ModelAssistantPanel(QWidget):
         self.project = project
         self.training_service = TrainingService()
         self.inference_service = InferenceService()
+        self.export_manager = ModelExportManager(project)
         self.train_config = self.training_service.load_config(project)
         self.infer_config = self.inference_service.load_config(project)
 
@@ -44,10 +46,13 @@ class ModelAssistantPanel(QWidget):
         mode_bar = QHBoxLayout()
         self.train_button = QPushButton("训练")
         self.infer_button = QPushButton("推理")
+        self.export_button = QPushButton("\u5bfc\u51fa")
         self.train_button.clicked.connect(self.show_training_page)
         self.infer_button.clicked.connect(self.show_inference_page)
+        self.export_button.clicked.connect(self.show_export_page)
         mode_bar.addWidget(self.train_button)
         mode_bar.addWidget(self.infer_button)
+        mode_bar.addWidget(self.export_button)
         root.addLayout(mode_bar)
 
         title = QLabel("模型训练助手")
@@ -64,6 +69,7 @@ class ModelAssistantPanel(QWidget):
         self.tabs.setObjectName("AssistantTabs")
         self.tabs.addTab(self._build_train_page(), "训练参数")
         self.tabs.addTab(self._build_infer_page(), "推理参数")
+        self.tabs.addTab(self._build_export_page(), "\u5bfc\u51fa / SDK")
         root.addWidget(self.tabs, 1)
 
     def show_training_page(self) -> None:
@@ -71,6 +77,9 @@ class ModelAssistantPanel(QWidget):
 
     def show_inference_page(self) -> None:
         self.tabs.setCurrentIndex(1)
+
+    def show_export_page(self) -> None:
+        self.tabs.setCurrentIndex(2)
 
     def reset_parameters(self) -> None:
         self.train_config = TrainConfig.default()
@@ -85,6 +94,9 @@ class ModelAssistantPanel(QWidget):
     def run_batch_inference(self):
         self._read_infer_config()
         return self.inference_service.run_batch(self.project, self.infer_config)
+
+    def generate_model_package(self):
+        return self.export_manager.export_default_package(package_name="model_package_001")
 
     def _build_train_page(self) -> QWidget:
         page = self._scroll_page()
@@ -209,6 +221,23 @@ class ModelAssistantPanel(QWidget):
         layout.addWidget(run_button)
         layout.addStretch(1)
         self._apply_infer_config()
+        return page
+
+    def _build_export_page(self) -> QWidget:
+        page = self._scroll_page()
+        content = page.widget()
+        layout = content.layout()
+        layout.addWidget(self._section_label("\u6a21\u578b\u5bfc\u51fa\u4e0e SDK"))
+
+        self.export_status_label = QLabel(str(self.project.root / "exports"))
+        self.export_status_label.setObjectName("ExportPackageStatus")
+        layout.addWidget(self.export_status_label)
+
+        generate_button = QPushButton("\u751f\u6210\u6a21\u578b\u53d1\u5e03\u5305")
+        generate_button.setObjectName("GenerateModelPackage")
+        generate_button.clicked.connect(self.generate_model_package)
+        layout.addWidget(generate_button)
+        layout.addStretch(1)
         return page
 
     def _scroll_page(self) -> QScrollArea:

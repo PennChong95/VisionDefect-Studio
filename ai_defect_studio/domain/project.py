@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from enum import StrEnum
 from pathlib import Path
 from typing import Any
+
+from ai_defect_studio.utils.enum_compat import StrEnum
 
 
 class TaskType(StrEnum):

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from PIL import Image
+
 from ai_defect_studio.domain.project import TaskType
 from ai_defect_studio.domain.training import TrainConfig
 from ai_defect_studio.services.project_service import ProjectService
@@ -8,6 +10,11 @@ from ai_defect_studio.services.training_service import TrainingService
 
 def create_project(tmp_path: Path):
     return ProjectService().create_project(tmp_path / "workspace", "TrainProject", TaskType.DETECT)
+
+
+def write_training_image(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (32, 32), color="blue").save(path)
 
 
 def test_default_train_config_matches_parameter_panel_defaults() -> None:
@@ -65,3 +72,59 @@ def test_training_service_start_training_creates_run_outputs(tmp_path: Path) -> 
     assert (project.root / "models/best.pt").is_file()
     assert (project.root / "models/last.pt").is_file()
     assert "mAP50" in run.metrics
+
+
+def test_training_service_uses_ultralytics_when_dataset_is_ready(tmp_path: Path) -> None:
+    project = create_project(tmp_path)
+    write_training_image(project.root / "images/train/a.png")
+    write_training_image(project.root / "images/val/b.png")
+    (project.root / "labels/train").mkdir(parents=True)
+    (project.root / "labels/val").mkdir(parents=True)
+    (project.root / "labels/train/a.txt").write_text("0 0.5 0.5 0.25 0.25\n", encoding="utf-8")
+    (project.root / "labels/val/b.txt").write_text("0 0.5 0.5 0.25 0.25\n", encoding="utf-8")
+    calls: list[dict[str, object]] = []
+
+    class FakeYOLO:
+        def __init__(self, model_name: str) -> None:
+            calls.append({"model_name": model_name})
+
+        def train(self, **kwargs):
+            calls[-1]["train_kwargs"] = kwargs
+            save_dir = Path(str(kwargs["project"])) / str(kwargs["name"])
+            weights = save_dir / "weights"
+            weights.mkdir(parents=True, exist_ok=True)
+            (weights / "best.pt").write_text("fake-best\n", encoding="utf-8")
+            (weights / "last.pt").write_text("fake-last\n", encoding="utf-8")
+            (save_dir / "results.csv").write_text(
+                "epoch,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B)\n"
+                "1,0.9,0.8,0.7,0.6\n",
+                encoding="utf-8",
+            )
+
+            class Result:
+                pass
+
+            result = Result()
+            result.save_dir = str(save_dir)
+            return result
+
+    config = TrainConfig.default()
+    config.epochs = 1
+    config.batch_size = 1
+    config.image_size = 64
+    run = TrainingService(yolo_model_cls=FakeYOLO).start_training(project, config)
+
+    assert run.status == "completed"
+    assert calls[0]["model_name"] == "yolo11s.pt"
+    train_kwargs = calls[0]["train_kwargs"]
+    assert train_kwargs["epochs"] == 1
+    assert train_kwargs["batch"] == 1
+    assert train_kwargs["imgsz"] == 64
+    assert train_kwargs["device"] == "0"
+    assert (project.root / "models/best.pt").read_text(encoding="utf-8") == "fake-best\n"
+    assert run.metrics == {
+        "precision": 0.9,
+        "recall": 0.8,
+        "mAP50": 0.7,
+        "mAP50-95": 0.6,
+    }

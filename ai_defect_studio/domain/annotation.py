@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import Any
 from uuid import uuid4
+
+from ai_defect_studio.utils.enum_compat import StrEnum
 
 
 class AnnotationType(StrEnum):
