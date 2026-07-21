@@ -9,6 +9,9 @@ from typing import Any
 @dataclass(frozen=True)
 class ExportConfig:
     model_path: Path
+    module_id: str = ""
+    task_type: str = ""
+    roi: tuple[int, int, int, int] | None = None
     package_name: str = ""
     input_size: int = 640
     conf_threshold: float = 0.25

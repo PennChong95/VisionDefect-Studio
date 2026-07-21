@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
     QLineEdit,
     QListWidget,
     QPushButton,
+    QSplitter,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -20,6 +21,8 @@ from PyQt5.QtWidgets import (
 
 from ai_defect_studio.app.project_manager import ProjectManagerModel
 from ai_defect_studio.domain.project import TaskType
+from ai_defect_studio.ui.icons import declare_icon
+from ai_defect_studio.ui.widgets.design_components import ListPlaceholder, set_button_variant
 
 
 PROJECT_TYPE_OPTIONS: tuple[tuple[str, TaskType], ...] = (
@@ -37,6 +40,7 @@ class NewProjectDialog(QDialog):
         self.setWindowTitle("新建工程")
         self.setModal(True)
         self.resize(414, 320)
+        self.setMinimumSize(380, 300)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 18)
@@ -45,9 +49,11 @@ class NewProjectDialog(QDialog):
         header = QHBoxLayout()
         title = QLabel("新建工程")
         title.setObjectName("DialogTitle")
-        close_button = QPushButton("×")
+        close_button = QPushButton()
         close_button.setObjectName("DialogCloseButton")
         close_button.setFixedSize(26, 26)
+        close_button.setToolTip("关闭")
+        declare_icon(close_button, "close")
         close_button.clicked.connect(self.reject)
         header.addWidget(title)
         header.addStretch(1)
@@ -78,6 +84,7 @@ class NewProjectDialog(QDialog):
         self.cancel_button.setFixedSize(80, 34)
         self.confirm_button.clicked.connect(self.accept)
         self.cancel_button.clicked.connect(self.reject)
+        set_button_variant(self.confirm_button, "primary")
         buttons.addWidget(self.confirm_button)
         buttons.addWidget(self.cancel_button)
         layout.addStretch(1)
@@ -107,6 +114,7 @@ class ProjectManagerDialog(QDialog):
         self.setObjectName("ProjectManagerDialog")
         self.setWindowTitle("工程管理")
         self.resize(960, 640)
+        self.setMinimumSize(760, 520)
 
         self.search_input = QLineEdit()
         self.search_input.setObjectName("WorkspaceSearchInput")
@@ -123,6 +131,7 @@ class ProjectManagerDialog(QDialog):
         self.workspace_tree.setHeaderHidden(True)
         self.project_list = QListWidget()
         self.project_list.setObjectName("ProjectList")
+        self.project_empty_state = ListPlaceholder(self.project_list, "暂无工程\n新建工程后将在此显示")
 
         self._build_layout()
         self.project_list.itemDoubleClicked.connect(lambda _item: self.open_selected_project())
@@ -138,19 +147,22 @@ class ProjectManagerDialog(QDialog):
         header.setContentsMargins(24, 18, 24, 18)
         title = QLabel("工程管理")
         title.setObjectName("DialogTitle")
-        close_button = QPushButton("×")
+        close_button = QPushButton()
         close_button.setObjectName("DialogCloseButton")
         close_button.setFixedSize(28, 28)
+        close_button.setToolTip("关闭")
+        declare_icon(close_button, "close")
         close_button.clicked.connect(self.reject)
         header.addWidget(title)
         header.addStretch(1)
         header.addWidget(close_button)
         root.addLayout(header)
 
-        content = QHBoxLayout()
-        content.setContentsMargins(24, 32, 24, 24)
-        content.setSpacing(24)
-        root.addLayout(content, 1)
+        splitter = QSplitter(Qt.Horizontal)
+        splitter.setObjectName("ProjectManagerSplitter")
+        splitter.setContentsMargins(24, 20, 24, 24)
+        splitter.setChildrenCollapsible(False)
+        root.addWidget(splitter, 1)
 
         left_panel = QFrame()
         left_panel.setObjectName("ProjectManagerLeftPanel")
@@ -170,7 +182,7 @@ class ProjectManagerDialog(QDialog):
         local_row.addWidget(load_button)
         left_layout.addLayout(local_row)
         left_layout.addWidget(self.workspace_tree, 1)
-        content.addWidget(left_panel, 1)
+        splitter.addWidget(left_panel)
 
         right_panel = QFrame()
         right_panel.setObjectName("ProjectManagerRightPanel")
@@ -188,6 +200,8 @@ class ProjectManagerDialog(QDialog):
         create_button = QPushButton("+ 新建工程")
         create_button.setObjectName("CreateProjectButton")
         create_button.setFixedSize(124, 34)
+        create_button.setProperty("iconOnPrimary", True)
+        declare_icon(create_button, "add")
         create_button.clicked.connect(self.show_new_project_dialog)
         right_layout.addWidget(create_button, alignment=Qt.AlignLeft)
 
@@ -201,7 +215,8 @@ class ProjectManagerDialog(QDialog):
         open_project_button.clicked.connect(self.open_selected_project)
         right_layout.addWidget(open_project_button, alignment=Qt.AlignLeft)
         right_layout.addStretch(1)
-        content.addWidget(right_panel, 1)
+        splitter.addWidget(right_panel)
+        splitter.setSizes([360, 520])
 
     def open_workspace(self) -> None:
         workspace_text = self.workspace_path.text().strip()
@@ -236,10 +251,14 @@ class ProjectManagerDialog(QDialog):
     def apply_project_filter(self) -> None:
         filter_text = self.search_input.text().strip().lower()
         self.project_list.clear()
-        for project in self.model.projects():
-            if filter_text and filter_text not in project.name.lower():
-                continue
+        self._filtered_projects = [
+            project
+            for project in self.model.projects()
+            if not filter_text or filter_text in project.name.lower()
+        ]
+        for project in self._filtered_projects:
             self.project_list.addItem(f"▧  {project.name}")
+        self.project_empty_state.set_empty(self.project_list.count() == 0)
 
     def refresh_workspace_tree(self) -> None:
         self.workspace_tree.clear()
@@ -259,7 +278,7 @@ class ProjectManagerDialog(QDialog):
         if selected_row < 0:
             return
 
-        projects = self.model.projects()
+        projects = getattr(self, "_filtered_projects", self.model.projects())
         if selected_row >= len(projects):
             return
 

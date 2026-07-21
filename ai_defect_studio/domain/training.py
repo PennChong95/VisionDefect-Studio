@@ -40,9 +40,14 @@ class TrainConfig:
     epochs: int = 800
     batch_size: int = 4
     device: str = "auto"
+    workers: int = 0
     learning_rate: float = 0.01
     pretrained: bool = True
     early_stop_patience: int = 30
+    split_train: int = 80
+    split_val: int = 20
+    split_test: int = 0
+    split_seed: int = 42
     augmentation: AugmentationConfig | None = None
 
     @classmethod
@@ -63,9 +68,14 @@ class TrainConfig:
             epochs=int(data.get("epochs", 800)),
             batch_size=int(data.get("batch_size", 4)),
             device=str(data.get("device", "auto")),
+            workers=int(data.get("workers", 0)),
             learning_rate=float(data.get("learning_rate", 0.01)),
             pretrained=bool(data.get("pretrained", True)),
             early_stop_patience=int(data.get("early_stop_patience", 30)),
+            split_train=int(data.get("split_train", 80)),
+            split_val=int(data.get("split_val", 20)),
+            split_test=int(data.get("split_test", 0)),
+            split_seed=int(data.get("split_seed", 42)),
             augmentation=augmentation,
         )
 

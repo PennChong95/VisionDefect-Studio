@@ -90,12 +90,14 @@ class InferenceResult:
     image_height: int
     inference_time_ms: float
     objects: list[InferenceObject]
+    image_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "task_type": self.task_type,
             "result": self.result,
             "image_name": self.image_name,
+            "image_id": self.image_id,
             "image_width": self.image_width,
             "image_height": self.image_height,
             "inference_time_ms": self.inference_time_ms,

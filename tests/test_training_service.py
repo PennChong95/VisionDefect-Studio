@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 from PIL import Image
 
@@ -24,6 +25,9 @@ def test_default_train_config_matches_parameter_panel_defaults() -> None:
     assert config.batch_size == 4
     assert config.model_arch == "complex"
     assert config.image_size == 512
+    assert config.split_train == 80
+    assert config.split_val == 20
+    assert config.split_test == 0
     assert config.augmentation.vertical_flip is True
     assert config.augmentation.horizontal_flip is True
     assert config.augmentation.center_symmetric_rotate is True
@@ -59,19 +63,18 @@ def test_training_service_prepares_dataset_yaml(tmp_path: Path) -> None:
     assert "names:" in content
 
 
-def test_training_service_start_training_creates_run_outputs(tmp_path: Path) -> None:
+def test_training_service_rejects_training_when_dataset_is_not_ready(tmp_path: Path) -> None:
     project = create_project(tmp_path)
     service = TrainingService()
 
-    run = service.start_training(project, TrainConfig.default())
+    try:
+        service.start_training(project, TrainConfig.default())
+    except ValueError as exc:
+        assert "dataset" in str(exc).lower() or "数据集" in str(exc)
+    else:
+        raise AssertionError("Expected incomplete training dataset to be rejected")
 
-    assert run.status == "completed"
-    assert run.run_dir.is_dir()
-    assert (run.run_dir / "train.log").is_file()
-    assert (run.run_dir / "results.csv").is_file()
-    assert (project.root / "models/best.pt").is_file()
-    assert (project.root / "models/last.pt").is_file()
-    assert "mAP50" in run.metrics
+    assert not (project.root / "models/best.pt").exists()
 
 
 def test_training_service_uses_ultralytics_when_dataset_is_ready(tmp_path: Path) -> None:
@@ -112,6 +115,7 @@ def test_training_service_uses_ultralytics_when_dataset_is_ready(tmp_path: Path)
     config.epochs = 1
     config.batch_size = 1
     config.image_size = 64
+    config.device = "gpu"
     run = TrainingService(yolo_model_cls=FakeYOLO).start_training(project, config)
 
     assert run.status == "completed"
@@ -128,3 +132,58 @@ def test_training_service_uses_ultralytics_when_dataset_is_ready(tmp_path: Path)
         "mAP50": 0.7,
         "mAP50-95": 0.6,
     }
+    state = json.loads((project.root / "runs/train_001/run_state.json").read_text(encoding="utf-8"))
+    assert state["status"] == "completed"
+    assert state["best_model"].endswith("best.pt")
+
+
+def test_training_service_marks_run_failed_when_best_model_is_missing(tmp_path: Path) -> None:
+    project = create_project(tmp_path)
+    write_training_image(project.root / "images/train/a.png")
+    write_training_image(project.root / "images/val/b.png")
+    (project.root / "labels/train").mkdir(parents=True)
+    (project.root / "labels/val").mkdir(parents=True)
+    (project.root / "labels/train/a.txt").write_text("0 0.5 0.5 0.25 0.25\n", encoding="utf-8")
+    (project.root / "labels/val/b.txt").write_text("0 0.5 0.5 0.25 0.25\n", encoding="utf-8")
+
+    class FakeYOLOWithoutWeights:
+        def __init__(self, _model_name: str) -> None:
+            pass
+
+        def train(self, **kwargs):
+            save_dir = Path(str(kwargs["project"])) / str(kwargs["name"])
+            save_dir.mkdir(parents=True, exist_ok=True)
+
+            class Result:
+                pass
+
+            result = Result()
+            result.save_dir = save_dir
+            return result
+
+    try:
+        TrainingService(yolo_model_cls=FakeYOLOWithoutWeights).start_training(
+            project, TrainConfig.default()
+        )
+    except RuntimeError as exc:
+        assert "best.pt" in str(exc)
+    else:
+        raise AssertionError("Expected training without best.pt to fail")
+
+    state = json.loads((project.root / "runs/train_001/run_state.json").read_text(encoding="utf-8"))
+    assert state["status"] == "failed"
+    assert "best.pt" in state["error"]
+    assert not (project.root / "models/best.pt").exists()
+
+
+def test_training_model_name_matches_task_and_pretrained_mode(tmp_path: Path) -> None:
+    project = create_project(tmp_path)
+    service = TrainingService()
+    config = TrainConfig.default()
+
+    assert service.model_name_for(project, config, TaskType.DETECT) == "yolo11s.pt"
+    assert service.model_name_for(project, config, TaskType.SEGMENT) == "yolo11s-seg.pt"
+    assert service.model_name_for(project, config, TaskType.CLASSIFY) == "yolo11s-cls.pt"
+
+    config.pretrained = False
+    assert service.model_name_for(project, config, TaskType.CLASSIFY) == "yolo11s-cls.yaml"

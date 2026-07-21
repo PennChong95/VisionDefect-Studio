@@ -1,4 +1,5 @@
 import os
+import json
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "minimal")
@@ -7,10 +8,8 @@ from PIL import Image
 from PyQt5.QtWidgets import QApplication, QTableWidget
 
 from ai_defect_studio.app.image_browser import ImageBrowserModel
-from ai_defect_studio.domain.inference import InferenceConfig
 from ai_defect_studio.domain.project import TaskType
 from ai_defect_studio.services.annotation_service import AnnotationService
-from ai_defect_studio.services.inference_service import InferenceService
 from ai_defect_studio.services.project_service import ProjectService
 from ai_defect_studio.services.tag_service import TagService
 from ai_defect_studio.ui.widgets.evaluation_panel import EvaluationPanel
@@ -33,7 +32,22 @@ def create_evaluable_project(tmp_path: Path):
     image = ImageBrowserModel(project).import_folder(source)[0]
     tag = TagService().add_tag(project, name="NG", display_name="NG")
     AnnotationService().add_bbox(project, image, tag, x1=25, y1=20, x2=50, y2=40)
-    InferenceService().run_batch(project, InferenceConfig.default())
+    result_dir = project.root / "runs/infer_001/results"
+    result_dir.mkdir(parents=True)
+    (result_dir / "a.json").write_text(
+        json.dumps(
+            {
+                "objects": [
+                    {
+                        "class_name": "NG",
+                        "confidence": 0.95,
+                        "bbox": {"x1": 25, "y1": 20, "x2": 50, "y2": 40},
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
     return project
 
 
