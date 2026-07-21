@@ -4,3 +4,10 @@ __pycache__/
 .pytest_cache/
 Aidi_workspace_root/
 ui调整/
+aidi_zh_CN/
+aidi_zh_CN.7z
+*.pt
+*.onnx
+runs/
+reports/*.png
+reports/*.log

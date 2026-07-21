@@ -30,7 +30,14 @@ class ModelExportService:
         exported_onnx = self.export_onnx(model_path, config)
         shutil.copy2(exported_onnx, model_onnx)
 
-        self.write_json(package_root / "classes.json", self.classes_payload(project))
+        self.write_json(
+            package_root / "classes.json",
+            self.classes_payload(
+                project,
+                module_id=config.module_id or None,
+                task_type=config.task_type or project.task_type.value,
+            ),
+        )
         self.write_json(package_root / "model_info.json", self.model_info_payload(project, package_name, config))
         self.write_json(package_root / "preprocess.json", self.preprocess_payload(config))
         self.write_json(package_root / "postprocess.json", self.postprocess_payload(config))
@@ -81,14 +88,29 @@ class ModelExportService:
                 return numbered
             counter += 1
 
-    def classes_payload(self, project: Project) -> dict[str, Any]:
-        return {"classes": [tag.to_dict() for tag in TagService().list_tags(project)]}
+    def classes_payload(
+        self,
+        project: Project,
+        module_id: str | None = None,
+        task_type: str = "",
+    ) -> dict[str, Any]:
+        tags = TagService().list_tags(project, module_id=module_id)
+        if task_type == "classify":
+            tags = sorted(tags, key=lambda item: item.name)
+        return {
+            "classes": [
+                {**tag.to_dict(), "id": class_index}
+                for class_index, tag in enumerate(tags)
+            ]
+        }
 
     def model_info_payload(self, project: Project, package_name: str, config: ExportConfig) -> dict[str, Any]:
         return {
             "model_name": package_name,
             "version": project.version,
-            "task_type": project.task_type.value,
+            "task_type": config.task_type or project.task_type.value,
+            "module_id": config.module_id,
+            "roi": list(config.roi) if config.roi is not None else None,
             "input_size": config.input_size,
             "format": "onnx",
             "framework": "Ultralytics YOLO",
@@ -210,16 +232,64 @@ PYTHON_SDK_SOURCE = dedent(
             self.input_name = self.session.get_inputs()[0].name
 
         def predict(self, image_path: str | Path) -> dict[str, Any]:
-            image = Image.open(image_path).convert("RGB")
+            source_image = Image.open(image_path).convert("RGB")
+            image, offset_x, offset_y = self._apply_roi(source_image)
             input_tensor, scale, pad_x, pad_y = self._preprocess(image)
             outputs = self.session.run(None, {self.input_name: input_tensor})
-            detections = self._postprocess(outputs[0], image.size, scale, pad_x, pad_y)
+            task_type = self.model_info.get("task_type", "detect")
+            if task_type == "classify":
+                objects = self._postprocess_classification(outputs[0])
+            else:
+                prototypes = outputs[1] if task_type == "segment" and len(outputs) > 1 else None
+                objects = self._postprocess(
+                    outputs[0], image.size, scale, pad_x, pad_y, prototypes
+                )
+            self._restore_roi_offsets(objects, offset_x, offset_y)
+            normal_names = {"ok", "good", "normal", "pass", "合格", "正常"}
+            result_value = "NG" if objects else "OK"
+            if task_type == "classify" and objects:
+                result_value = (
+                    "OK"
+                    if objects[0]["class_name"].strip().lower() in normal_names
+                    else "NG"
+                )
             return {
                 "image": str(image_path),
-                "task_type": self.model_info.get("task_type", "detect"),
-                "objects": detections,
-                "result": "NG" if detections else "OK",
+                "task_type": task_type,
+                "objects": objects,
+                "result": result_value,
             }
+
+        def _apply_roi(self, image: Image.Image):
+            roi = self.model_info.get("roi")
+            if not isinstance(roi, list) or len(roi) != 4:
+                return image, 0, 0
+            image_width, image_height = image.size
+            x = max(0, min(int(roi[0]), max(0, image_width - 1)))
+            y = max(0, min(int(roi[1]), max(0, image_height - 1)))
+            width = max(1, min(int(roi[2]), image_width - x))
+            height = max(1, min(int(roi[3]), image_height - y))
+            return image.crop((x, y, x + width, y + height)), x, y
+
+        def _restore_roi_offsets(
+            self, objects: list[dict[str, Any]], offset_x: int, offset_y: int
+        ) -> None:
+            if offset_x == 0 and offset_y == 0:
+                return
+            for item in objects:
+                bbox = item.get("bbox")
+                if isinstance(bbox, dict):
+                    bbox["x1"] += offset_x
+                    bbox["x2"] += offset_x
+                    bbox["y1"] += offset_y
+                    bbox["y2"] += offset_y
+                polygon = item.get("polygon")
+                if isinstance(polygon, list):
+                    item["polygon"] = [
+                        [int(point[0]) + offset_x, int(point[1]) + offset_y]
+                        for point in polygon
+                        if isinstance(point, (list, tuple)) and len(point) >= 2
+                    ]
 
         def _create_session(self):
             try:
@@ -247,23 +317,54 @@ PYTHON_SDK_SOURCE = dedent(
             array = np.transpose(array, (2, 0, 1))[None, ...]
             return array, scale, pad_x, pad_y
 
-        def _postprocess(self, output, image_size, scale: float, pad_x: int, pad_y: int) -> list[dict[str, Any]]:
+        def _postprocess_classification(self, output) -> list[dict[str, Any]]:
+            scores = np.asarray(output, dtype=np.float32).reshape(-1)
+            if scores.size == 0:
+                return []
+            if np.any(scores < 0) or not np.isclose(float(scores.sum()), 1.0, atol=0.02):
+                scores = np.exp(scores - np.max(scores))
+                scores = scores / max(float(scores.sum()), 1e-12)
+            class_id = int(np.argmax(scores))
+            class_info = self._class_info(class_id)
+            return [
+                {
+                    "class_id": class_id,
+                    "class_name": class_info.get("name", str(class_id)),
+                    "display_name": class_info.get(
+                        "display_name", class_info.get("name", str(class_id))
+                    ),
+                    "confidence": round(float(scores[class_id]), 4),
+                    "bbox": None,
+                }
+            ]
+
+        def _postprocess(
+            self,
+            output,
+            image_size,
+            scale: float,
+            pad_x: int,
+            pad_y: int,
+            prototypes=None,
+        ) -> list[dict[str, Any]]:
             predictions = np.asarray(output)
             if predictions.ndim == 3:
                 predictions = predictions[0]
-            if self._is_channel_first_output(predictions):
+            if self._is_channel_first_output(predictions, prototypes):
                 predictions = predictions.T
 
             boxes: list[list[float]] = []
             scores: list[float] = []
             class_ids: list[int] = []
+            mask_coefficients: list[np.ndarray] = []
             conf_threshold = float(self.postprocess_config.get("conf_threshold", 0.25))
             max_detections = int(self.postprocess_config.get("max_detections", 300))
+            class_count = max(1, len(self.classes))
 
             for row in predictions:
                 if len(row) < 5:
                     continue
-                class_scores = row[4:]
+                class_scores = row[4 : 4 + class_count]
                 class_id = int(np.argmax(class_scores))
                 confidence = float(class_scores[class_id])
                 if confidence < conf_threshold:
@@ -276,6 +377,7 @@ PYTHON_SDK_SOURCE = dedent(
                 boxes.append([x1, y1, x2, y2])
                 scores.append(confidence)
                 class_ids.append(class_id)
+                mask_coefficients.append(np.asarray(row[4 + class_count :], dtype=np.float32))
 
             keep = self._nms(boxes, scores, float(self.postprocess_config.get("iou_threshold", 0.45)))
             image_width, image_height = image_size
@@ -288,8 +390,7 @@ PYTHON_SDK_SOURCE = dedent(
                 y2 = max(0, min(image_height, (y2 - pad_y) / scale))
                 class_id = class_ids[index]
                 class_info = self._class_info(class_id)
-                detections.append(
-                    {
+                detection = {
                         "class_id": class_id,
                         "class_name": class_info.get("name", str(class_id)),
                         "display_name": class_info.get("display_name", class_info.get("name", str(class_id))),
@@ -303,16 +404,73 @@ PYTHON_SDK_SOURCE = dedent(
                             "height": int(round(max(0, y2 - y1))),
                         },
                     }
-                )
+                if prototypes is not None and mask_coefficients[index].size:
+                    detection["polygon"] = self._mask_polygon(
+                        mask_coefficients[index],
+                        prototypes,
+                        boxes[index],
+                        image_size,
+                        scale,
+                        pad_x,
+                        pad_y,
+                    )
+                detections.append(detection)
             return detections
 
-        def _is_channel_first_output(self, predictions) -> bool:
+        def _mask_polygon(
+            self, coefficients, prototypes, input_bbox, image_size, scale, pad_x, pad_y
+        ) -> list[list[int]]:
+            try:
+                import cv2
+            except ImportError:
+                return []
+            proto = np.asarray(prototypes, dtype=np.float32)
+            if proto.ndim == 4:
+                proto = proto[0]
+            if proto.ndim != 3 or coefficients.size != proto.shape[0]:
+                return []
+            mask = coefficients @ proto.reshape(proto.shape[0], -1)
+            mask = 1.0 / (1.0 + np.exp(-mask))
+            mask = mask.reshape(proto.shape[1], proto.shape[2])
+            input_size = int(self.preprocess_config.get("input_size", 640))
+            mask = cv2.resize(mask, (input_size, input_size), interpolation=cv2.INTER_LINEAR)
+            x1, y1, x2, y2 = [int(round(value)) for value in input_bbox]
+            clipped = np.zeros_like(mask, dtype=np.uint8)
+            x1 = max(0, min(input_size, x1))
+            y1 = max(0, min(input_size, y1))
+            x2 = max(0, min(input_size, x2))
+            y2 = max(0, min(input_size, y2))
+            clipped[y1:y2, x1:x2] = (mask[y1:y2, x1:x2] >= 0.5).astype(np.uint8)
+            contours, _ = cv2.findContours(clipped, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            if not contours:
+                return []
+            contour = max(contours, key=cv2.contourArea).reshape(-1, 2)
+            image_width, image_height = image_size
+            return [
+                [
+                    int(round(max(0, min(image_width, (float(x) - pad_x) / scale)))),
+                    int(round(max(0, min(image_height, (float(y) - pad_y) / scale)))),
+                ]
+                for x, y in contour
+            ]
+
+        def _is_channel_first_output(self, predictions, prototypes=None) -> bool:
             if predictions.ndim != 2:
                 return False
             rows, columns = predictions.shape
             class_count = max(1, len(self.classes))
             if rows == class_count + 4:
                 return True
+            if prototypes is not None:
+                proto = np.asarray(prototypes)
+                if proto.ndim == 4:
+                    mask_channels = int(proto.shape[1])
+                elif proto.ndim == 3:
+                    mask_channels = int(proto.shape[0])
+                else:
+                    mask_channels = 0
+                if rows == class_count + 4 + mask_channels:
+                    return True
             return 50 <= rows <= 256 and columns >= rows
 
         def _class_info(self, class_id: int) -> dict[str, Any]:

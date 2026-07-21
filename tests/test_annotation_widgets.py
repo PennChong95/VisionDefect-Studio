@@ -4,14 +4,15 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "minimal")
 
 from PIL import Image
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import QApplication, QColorDialog
 
 from ai_defect_studio.app.annotation_manager import AnnotationManagerModel
 from ai_defect_studio.app.image_browser import ImageBrowserModel
 from ai_defect_studio.domain.project import TaskType
 from ai_defect_studio.services.project_service import ProjectService
 from ai_defect_studio.ui.widgets.annotation_manager_panel import AnnotationManagerPanel
-from ai_defect_studio.ui.widgets.tag_manager_panel import TagManagerPanel
+from ai_defect_studio.ui.widgets.tag_manager_panel import ColorPickerButton, TagManagerPanel
 
 
 def application() -> QApplication:
@@ -49,6 +50,48 @@ def test_tag_manager_panel_adds_tag(tmp_path: Path) -> None:
     app.processEvents()
 
 
+def test_tag_manager_uses_visual_color_picker(tmp_path: Path, monkeypatch) -> None:
+    app = application()
+    model = create_model(tmp_path)
+    panel = TagManagerPanel(model)
+    changed: list[str] = []
+    panel.color_input.colorChanged.connect(changed.append)
+    monkeypatch.setattr(
+        QColorDialog,
+        "getColor",
+        staticmethod(lambda *_args, **_kwargs: QColor("#16c79a")),
+    )
+
+    panel.color_input.click()
+
+    assert isinstance(panel.color_input, ColorPickerButton)
+    assert panel.color_input.text() == "#16C79A"
+    assert not panel.color_input.icon().isNull()
+    assert changed == ["#16C79A"]
+    panel.name_input.setText("dent")
+    panel.add_tag()
+    assert model.tags()[0].color == "#16C79A"
+    app.processEvents()
+
+
+def test_visual_color_picker_keeps_color_when_dialog_is_cancelled(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    app = application()
+    panel = TagManagerPanel(create_model(tmp_path))
+    monkeypatch.setattr(
+        QColorDialog,
+        "getColor",
+        staticmethod(lambda *_args, **_kwargs: QColor()),
+    )
+
+    panel.color_input.click()
+
+    assert panel.color_input.text() == "#FF5C7A"
+    app.processEvents()
+
+
 def test_annotation_manager_panel_adds_bbox_and_polygon(tmp_path: Path) -> None:
     app = application()
     model = create_model(tmp_path)
@@ -65,6 +108,26 @@ def test_annotation_manager_panel_adds_bbox_and_polygon(tmp_path: Path) -> None:
     assert "polygon" in panel.annotation_list.item(1).text()
     assert [annotation.class_id for annotation in model.annotations()] == [tag.id, tag.id]
     app.processEvents()
+
+
+def test_annotation_panel_refresh_does_not_emit_rows_for_every_existing_annotation(
+    tmp_path: Path,
+) -> None:
+    application()
+    model = create_model(tmp_path)
+    tag = model.add_tag("scratch", "划伤")
+    for offset in range(4):
+        model.add_bbox(tag, 5 + offset, 6 + offset, 30 + offset, 32 + offset)
+    panel = AnnotationManagerPanel(model)
+    inserted_ranges: list[tuple[int, int]] = []
+    panel.annotation_list.model().rowsInserted.connect(
+        lambda _parent, first, last: inserted_ranges.append((first, last))
+    )
+
+    panel.refresh()
+
+    assert panel.annotation_list.count() == 4
+    assert inserted_ranges == []
 
 
 def test_annotation_manager_panel_adds_classification(tmp_path: Path) -> None:

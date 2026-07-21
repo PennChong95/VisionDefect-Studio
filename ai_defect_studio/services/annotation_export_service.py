@@ -8,6 +8,7 @@ from ai_defect_studio.domain.image_item import ImageItem
 from ai_defect_studio.domain.project import Project
 from ai_defect_studio.services.annotation_service import AnnotationService
 from ai_defect_studio.services.dataset_service import DatasetService
+from ai_defect_studio.services.module_dataset_service import ModuleDatasetService
 from ai_defect_studio.services.tag_service import TagService
 
 
@@ -17,14 +18,36 @@ class AnnotationExportService:
         self.dataset_service = DatasetService()
         self.tag_service = TagService()
 
-    def export_yolo_detect(self, project: Project) -> Path:
+    def export_yolo_detect(
+        self,
+        project: Project,
+        module_id: str | None = None,
+        roi: tuple[int, int, int, int] | None = None,
+    ) -> Path:
+        if module_id is not None:
+            from ai_defect_studio.domain.project import TaskType
+
+            return ModuleDatasetService().prepare(
+                project, module_id, TaskType.DETECT, roi=roi
+            ).root
         output_dir = project.root / "annotations" / "yolo" / "detect"
         self._prepare_output_dir(output_dir)
         self._copy_images_and_write_labels(project, output_dir, AnnotationType.BBOX)
         self._write_dataset_yaml(project, output_dir)
         return output_dir
 
-    def export_yolo_segment(self, project: Project) -> Path:
+    def export_yolo_segment(
+        self,
+        project: Project,
+        module_id: str | None = None,
+        roi: tuple[int, int, int, int] | None = None,
+    ) -> Path:
+        if module_id is not None:
+            from ai_defect_studio.domain.project import TaskType
+
+            return ModuleDatasetService().prepare(
+                project, module_id, TaskType.SEGMENT, roi=roi
+            ).root
         output_dir = project.root / "annotations" / "yolo" / "segment"
         self._prepare_output_dir(output_dir)
         self._copy_images_and_write_labels(project, output_dir, AnnotationType.POLYGON)

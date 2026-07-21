@@ -13,11 +13,15 @@ from ai_defect_studio.services.workspace_service import WorkspaceService
 
 
 def run_gui() -> int:
+    from ai_defect_studio.app.runtime_diagnostics import install_runtime_diagnostics
     from PyQt5.QtWidgets import QApplication
 
     from ai_defect_studio.ui.main_window import MainWindow
 
+    install_runtime_diagnostics()
     application = QApplication.instance() or QApplication(sys.argv)
+    application.setOrganizationName("VisionDefect")
+    application.setApplicationName("VisionDefectStudio")
     window = MainWindow()
     window.show()
     return int(application.exec_())
@@ -97,3 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     return run_gui()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -24,6 +24,7 @@ PROJECT_DIRECTORIES = [
     "runs",
     "models",
     "exports",
+    "modules",
 ]
 
 
@@ -60,7 +61,11 @@ class ProjectService:
         metadata_path = project_root / "project.json"
         with metadata_path.open("r", encoding="utf-8") as file:
             data = json.load(file)
-        return Project.from_dict(project_root, data)
+        project = Project.from_dict(project_root, data)
+        from ai_defect_studio.services.run_state_service import RunStateService
+
+        RunStateService().recover_abandoned_runs(project)
+        return project
 
     def save_project(self, project: Project) -> None:
         metadata_path = project.root / "project.json"

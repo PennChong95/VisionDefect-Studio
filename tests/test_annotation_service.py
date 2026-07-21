@@ -56,6 +56,35 @@ def test_annotation_service_deletes_annotations(tmp_path: Path) -> None:
     assert service.list_annotations(project, image) == []
 
 
+def test_annotation_service_removes_image_annotation_file(tmp_path: Path) -> None:
+    project, image, tag = create_project_with_image_and_tag(tmp_path)
+    service = AnnotationService()
+    service.add_bbox(project, image, tag, x1=10, y1=12, x2=40, y2=36)
+    annotation_path = service.annotation_path(project, image)
+
+    removed = service.remove_image_annotations(project, image)
+
+    assert removed
+    assert not annotation_path.exists()
+    assert service.list_annotations(project, image) == []
+
+
+def test_classification_annotation_replaces_previous_selection(tmp_path: Path) -> None:
+    project, image, first_tag = create_project_with_image_and_tag(tmp_path)
+    second_tag = TagService().add_tag(project, name="dent", display_name="凹陷")
+    service = AnnotationService()
+
+    service.add_classification(project, image, first_tag)
+    service.add_bbox(project, image, first_tag, x1=5, y1=5, x2=20, y2=20)
+    service.add_classification(project, image, second_tag)
+
+    annotations = service.list_annotations(project, image)
+    classifications = [item for item in annotations if item.type == AnnotationType.CLASSIFICATION]
+    assert len(classifications) == 1
+    assert classifications[0].class_id == second_tag.id
+    assert any(item.type == AnnotationType.BBOX for item in annotations)
+
+
 def test_annotation_service_validates_geometry(tmp_path: Path) -> None:
     project, image, tag = create_project_with_image_and_tag(tmp_path)
     service = AnnotationService()
